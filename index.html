@@ -552,7 +552,7 @@ body.mini #t-lab>#miniOv{grid-column:2;grid-row:1/span 10;position:sticky;top:96
   <section id="t-l4" style="display:none"></section>
   <section id="t-fx" style="display:none"></section>
   <section id="t-inst" style="display:none"></section>
-  <section id="t-chal" style="display:none"></section>
+  <section id="t-chal"></section>   <!-- wird in buildChal() in den Breakthrough-Tab (Reiter 'Challenges') verschoben -->
   <section id="t-auto" style="display:none"></section>
 
   <!-- ===== ERFOLGE ===== -->
@@ -2458,7 +2458,6 @@ const TABS = [
   ...LAY.map((L, l) => ({ id: L.key, n: `${L.ic} ${L.n}`, vis: () => unlocked(l), l })),
   { id: 'fx',    n: '🔬 Research', vis: () => repOn() || S.life[2] > 0 },
   { id: 'inst',  n: '🏛️ Institute', vis: () => instOn() },
-  { id: 'chal',  n: '⚔️ Challenges', vis: () => chalUnlocked() },
   { id: 'auto',  n: '🤖 Automation', vis: () => S.apOk || S.cnt[0] > 0 },
   { id: 'ach',   n: '🏆 Achievements', vis: () => true },
   { id: 'stats', n: '📊 Stats', vis: () => true },
@@ -2553,7 +2552,7 @@ function buildLab() {
 
 // Unterreiter nur noch fuer Research und Institut (alle anderen Tabs sind eine einzige Vollbild-Seite)
 const SUBS = {
-  l0: [['🌳 Infinity Tree', [0, 1], 'full'], ['🏁 Milestones', [2], 'full']],   // Milestones haengen von der Stufe ab -> Unterreiter der jeweiligen Ebene
+  l0: [['🌳 Infinity Tree', [0, 1], 'full'], ['🏁 Milestones', [2], 'full'], ['⚔️ Challenges', [3], 'full']],   // Milestones haengen von der Stufe ab -> Unterreiter der jeweiligen Ebene
   fx: [['Culture', [0], 'full'], ['Field of study', [1], 'full']],
   inst: [['Research team', [0], 'full'], ['Long-term projects', [1], 'full']],
 };
@@ -2778,6 +2777,7 @@ function buildChal() {
     $('#chGo' + k).onclick = () => S.chal.active === c.id ? leaveChallenge() : tryStartChallenge(c.id);
   });
   $('#chalAbort').onclick = leaveChallenge;
+  $('#t-l0').appendChild(sec);                                    // Challenges gehoeren zum Breakthrough-Tab: eigener Reiter (3. Kind von #t-l0, siehe SUBS)
 }
 function renderChal() {
   // Break Infinity: Karte oben im Challenges-Tab (statt Kachel im Baum)
@@ -3033,7 +3033,7 @@ const INTRO = [
   { id: 'l3',    when: () => unlocked(3),                       ic: '🌠', t: '<b>Big Bang:</b> the fourth layer – its points boost almost everything.' },
 ];
 let guideTips = [], guideSig = '', guideBuilt = 0, guideTxtT = 0;
-const goTab = id => () => { S.tab = id; };
+const goTab = id => () => { if (id === 'chal') { S.tab = 'l0'; SUBSEL.l0 = 2; applySub('l0'); } else S.tab = id; };   // Challenges = Reiter im Breakthrough-Tab
 function guideCalc() {
   const T = [], add = (p, ic, t, btn, hot) => T.push({ p, ic, t, btn, hot });
   S.intro = S.intro || {};
@@ -3153,6 +3153,7 @@ function render() {
   } else cb.style.display = 'none';
   // Tabs
   if (!TABS.some(t => t.id === S.tab && t.vis())) S.tab = 'lab';
+  { const cb = document.querySelector('#t-l0 .subbar button:nth-child(3)'); if (cb) cb.style.display = chalUnlocked() ? '' : 'none'; }   // Reiter 'Challenges' erst nach der Freischaltung
   TABS.forEach(t => {
     const b = $('#tab-' + t.id), v = t.vis();
     b.style.display = v ? '' : 'none'; b.classList.toggle('on', S.tab === t.id);
@@ -3161,7 +3162,7 @@ function render() {
   });
   document.querySelector('.wrap').classList.toggle('achwide', S.tab === 'ach');   // Erfolge-Tab: breites Fenster, damit eine 8er-Reihe sichtbar ist
   document.body.dataset.tab = S.tab; $('#sideCards').style.visibility = S.tab === 'lab' ? '' : 'hidden';   // Cards nur im Lab
-  ['lab', 'form', 'frac', 'l0', 'l1', 'l2', 'l3', 'l4', 'fx', 'inst', 'chal', 'auto', 'ach', 'stats', 'how', 'opt'].forEach(id => $('#t-' + id).style.display = id === S.tab ? '' : 'none');
+  ['lab', 'form', 'frac', 'l0', 'l1', 'l2', 'l3', 'l4', 'fx', 'inst', 'auto', 'ach', 'stats', 'how', 'opt'].forEach(id => $('#t-' + id).style.display = id === S.tab ? '' : 'none');
   // Das Prestige-Popup gehoert zu jedem Tab: renderLayer (setzt Popup + Hinweis) auch fuer die Ebenen laufen lassen, die gerade nicht offen sind, aber Prestige anbieten
   LAY.forEach((L, l) => { if (S.tab !== L.key && (gain(l) >= 1 || $('#' + L.key + 'pop').style.display !== 'none')) renderLayer(l); });
   document.body.classList.toggle('wide', S.tab !== 'lab'); document.body.classList.toggle('mini', !!S.set.mini);
@@ -3169,7 +3170,7 @@ function render() {
     const sc = document.getElementById('sideCards'), ov = document.getElementById('miniOv'), want = !!S.set.mini && S.tab === 'lab' && innerWidth > 900;
     if (sc && ov) { if (!sc._home) sc._home = { p: sc.parentNode, n: sc.nextSibling };
       if (want && sc.parentNode !== ov) ov.appendChild(sc); else if (!want && sc.parentNode === ov) sc._home.p.insertBefore(sc, sc._home.n); } }   // grosse Fenster ausserhalb des Labs
-  ({ auto: renderAuto, lab: renderLab, form: renderForm, frac: renderFrac, l0: () => renderLayer(0), l1: () => renderLayer(1), l2: () => renderLayer(2), l3: () => renderLayer(3), l4: () => renderLayer(4), fx: renderFx, inst: renderInst, chal: renderChal, ach: renderAch, stats: renderStats, how: renderHow, opt: () => { } })[S.tab]();
+  ({ auto: renderAuto, lab: renderLab, form: renderForm, frac: renderFrac, l0: () => { renderLayer(0); if (SUBSEL.l0 === 2) renderChal(); }, l1: () => renderLayer(1), l2: () => renderLayer(2), l3: () => renderLayer(3), l4: () => renderLayer(4), fx: renderFx, inst: renderInst, chal: renderChal, ach: renderAch, stats: renderStats, how: renderHow, opt: () => { } })[S.tab]();
 }
 
 // Echte Restzeit bis 'need' Energy dazukommen: die Generator-Kette wird (ohne weitere Käufe) vorwärts simuliert.
@@ -3430,7 +3431,7 @@ const HOW = [
   { id: 'ach', ic: '🏆', t: 'Achievements', vis: () => true, b: `<p>Every achievement permanently gives <b>×1.03</b> to all production (kept on every prestige). Every completed row of 8 gives another <b>×1.25</b>, and a completed stage gives a bonus. Some achievements have a special reward.</p>` },
   { id: 'auto', ic: '🤖', t: 'Auto-buyer & Autopilot', vis: () => S.apOk || S.set.apEarly || S.cnt[0] > 0, b: `<p>The <b>auto-buyer</b> buys generators and Time Warp with fixed priorities. Until your 3rd Breakthrough it never decides Finetuning, Accelerator or Publish for you – that is the game. From the 3rd Breakthrough on the <b>Autopilot</b> also Finetunes, collides and publishes: it publishes once φ is 10× your best and its growth flattens (or is 40× your best). Pause it with the checkbox in the Lab; the Options can switch the auto-buyer on from the very start.</p>` },
   { id: 'chal', ic: '⚔️', t: 'Challenges', vis: () => !!S.flags.chal, b: `<p>Challenges are <b>walls</b>: a run with a handicap and a fixed goal (log₁₀ Energy). Each has 2 levels; better results give permanent rewards and Inspiration. <b>All 12 levels</b> are required for Break Infinity. Leave a challenge any time – the best result is kept, so come back stronger.</p>` },
-  { id: 'brk', ic: '💥', t: 'Break Infinity', vis: () => !!S.flags.chal, b: `<p>Once all nine challenges are done you can buy <b>Break Infinity</b> in the Challenges tab. Energy then continues beyond 1.79e308, Inspiration gain keeps growing and new systems appear.</p>` },
+  { id: 'brk', ic: '💥', t: 'Break Infinity', vis: () => !!S.flags.chal, b: `<p>Once all nine challenges are done you can buy <b>Break Infinity</b> in the Breakthrough tab (Challenges). Energy then continues beyond 1.79e308, Inspiration gain keeps growing and new systems appear.</p>` },
   { id: 'frac', ic: '💠', t: 'Infinity Fractures', vis: () => brk4(), b: `<p>Every Breakthrough beyond 1.79e308 gives <b>shards</b> (more the further your run got). Spread them over <b>Energy</b>, <b>Inspiration</b> and <b>Tempo</b> (game speed) – re-spreading is <b>free</b> at any time. Each path flattens out, so mixing is usually best.</p>` },
   { id: 'layers', ic: '🏛️', t: 'Prestige layers', vis: () => !!(S.flags.u1 || S.life[1] > 0 || S.cnt[1] > 0), b: `<p>Above the Breakthrough sit more layers: <b>Paradigm Shift</b>, <b>Nobel Prize</b>, <b>Big Bang</b> and finally <b>Eternity</b>. Each one takes the previous layer's currency, resets everything below it and has its own upgrade tree. Higher layers give you <b>starting Finetunings</b> and new variables for the Formula Lab.</p>` },
   { id: 'res', ic: '🔬', t: 'Research & Institute', vis: () => repOn() || instOn(), b: `<p><b>Research</b> (Culture and Fields) and the <b>Institute</b> (roles and projects that run for a while) give long-term boosts and more free time between runs. Assign your team before you leave the game idle.</p><p>The <b>Culture</b> is a cell culture that grows by itself up to a cap; its Energy multiplier is cells ^ exponent. It is kept on Breakthrough and Paradigm Shift, a Nobel Prize resets it. The team grows with your life's work and is never lost; redistributing costs nothing, and the <b>Capacity</b> role raises the Energy Wall.</p>` },
