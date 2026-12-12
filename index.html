@@ -350,7 +350,7 @@ input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}
   #sideCards #accRow > div:nth-child(2){display:block}
   #sideCards #accRow .nm{font-size:16px;margin-bottom:8px;font-weight:700}
   #sideCards #accRow .gline{font-size:13.5px;line-height:1.5}
-  .wrap, body[data-tab="lab"] .wrap{padding-bottom:60px !important}
+  .wrap, body[data-tab="lab"] .wrap{padding-bottom:40px !important}
   #toasts{bottom:62px}
 }
 .wrap{padding-bottom:40px !important}
@@ -372,7 +372,8 @@ html{scrollbar-width:none}html::-webkit-scrollbar{display:none}   /* Seiten-Scro
 body.wide{--panel:rgba(12,18,27,.84);--panel2:rgba(22,32,44,.82)}
 html[data-theme=light] body.wide{--panel:rgba(255,255,255,.92);--panel2:rgba(236,242,247,.9)}
 /* ===== Vollbild-Tabs: ausserhalb des Labs fuellt jeder Tab die ganze Flaeche bis zur Toolleiste ===== */
-body.wide .wrap{max-width:calc(100vw / var(--z,1) - 236px);min-height:100vh;padding-bottom:170px !important}   /* vw sind echte Pixel, das Layout aber um --z gezoomt -> durch --z teilen */
+body.wide .wrap{max-width:calc(100vw / var(--z,1) - 236px);min-height:calc(100vh / var(--z,1));box-sizing:border-box;padding-bottom:170px !important}
+body.wide:not([data-tab="lab"]) .wrap{padding-bottom:30px !important}   /* die 170 px Luft unten braucht nur das Lab (Karten) -> sonst scrollen kurze Tabs ins Leere */   /* border-box: Polster zaehlt in die 100vh -> kurze Tabs scrollen nicht mehr ins Leere */   /* vw sind echte Pixel, das Layout aber um --z gezoomt -> durch --z teilen */
 @media (max-width:900px){ body.wide .wrap{max-width:none} }
 /* Prestige-Popup: unten ueber dem Ziel-Balken, nur sichtbar, wenn ein Prestige moeglich ist */
 #prPop{position:fixed;left:0;right:0;bottom:64px;z-index:40;display:flex;gap:12px;flex-wrap:wrap;justify-content:center;pointer-events:none}   /* exakt mittig ueber dem Ziel-Balken (der laeuft ueber die ganze Fensterbreite) */

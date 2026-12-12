@@ -86,6 +86,7 @@ for n,c,_ in etappen:
     tr+=f'<tr><td>{escape(n)}</td><td class="num">{c//60} h {c%60:02d} min</td><td><div class="bar" style="width:{max(2,int(c/mx*100))}%"></div></td></tr>'
 
 changes=[
+('2026-12-12','UI','Fixed: short tabs could be scrolled although nothing was off-screen (page minimum height ignored the UI scale).'),
 ('2026-12-12','UI','Challenges moved into the Breakthrough tab as a third sub-tab (Infinity Tree · Milestones · Challenges); the separate Challenges tab is gone. Break Infinity is bought there as before.'),
 ('2026-12-12','Visuals','Crystal lattice upgrade: shaded spheres with highlights, bonds between neighbours (they glow warm when excited), an electron orbiting every front atom, a constant gentle lattice wave and softer, larger back layer for depth. Auto switch to the lattice now only when the average of your last 3 runs is under 1 min.'),
 ('2026-12-12','UI','Milestones panel: tooltips for Milestone base, Formula start and φ̇ base rate; clearer wording and values in the Formula start row.'),
