@@ -1,0 +1,10 @@
+const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch();let p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto(''+(process.env.GAME_DIR||'file:///home/user/lab-of-wonders')+'/index.html');await p.waitForTimeout(500);
+const o=await p.evaluate(()=>{const st=JSON.parse(JSON.stringify(S));st.ach={0:1,5:1,100:1,151:1};delete st.flags.achV3;st.flags.achRows=true;return {st,names:[0,5,100,151].map(i=>ACH_V2[i])}});
+const c=await b.newContext();p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));
+await p.addInitScript(s=>{if(!sessionStorage.getItem('done')){localStorage.setItem('labor_der_wunder_v1',s);sessionStorage.setItem('done','1')}},JSON.stringify(o.st));
+await p.goto(''+(process.env.GAME_DIR||'file:///home/user/lab-of-wonders')+'/index.html');await p.waitForTimeout(700);
+const got=await p.evaluate(()=>Object.keys(S.ach).map(k=>ACH[k].n));
+console.log('erwartet',JSON.stringify(o.names.sort()));console.log('geladen ',JSON.stringify(got.sort()));
+await b.close()})();

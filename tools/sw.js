@@ -1,0 +1,12 @@
+const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const p=await b.newPage({viewport:{width:1440,height:900}});const e=[];p.on('pageerror',x=>e.push(x.message));
+await p.goto(''+(process.env.GAME_DIR||'file:///home/user/lab-of-wonders')+'/index.html');await p.waitForTimeout(800);
+const st=()=>p.evaluate(()=>({crys:CRY.cv?CRY.cv.style.display:'none',gl:document.getElementById('viz3d').style.display}));
+console.log('start',await st());
+await p.evaluate(()=>{S.cyc[0]=[600,700,500];});await p.waitForTimeout(600);console.log('fast',await st());
+await p.evaluate(()=>{S.cyc[0]=[1200,1200,1200];});await p.waitForTimeout(600);console.log('1200 (hysterese)',await st());
+await p.evaluate(()=>{S.cyc[0]=[2000,2000,2000];});await p.waitForTimeout(600);console.log('slow',await st());
+await p.evaluate(()=>{S.set.bg='crystal';S.tab='stats';});await p.waitForTimeout(800);console.log('wide stats',await st());
+await p.screenshot({path:'sw_stats.png'});
+console.log(e.join('|')||'keine');await b.close()})();
