@@ -86,8 +86,9 @@ for n,c,_ in etappen:
     tr+=f'<tr><td>{escape(n)}</td><td class="num">{c//60} h {c%60:02d} min</td><td><div class="bar" style="width:{max(2,int(c/mx*100))}%"></div></td></tr>'
 
 changes=[
+('2026-12-12','Balance','Fixed the runaway after Breakthrough 20 (Formula Lab no longer resets): the variables grew faster than their costs, so phi exploded (bot: phi 1e248 at BT44, Infinity at BT45). Now phi per second is divided by sqrt(1 + phi/1e15). Bot check: runs stay around 1.5-2 min from BT25 to BT75 instead of dropping to seconds.'),
 ('2026-12-12','Options','New option "Calm numbers": top bar and overview numbers update once per second instead of every frame (anti-flicker when you hit Infinity every few seconds).'),
-('2026-12-12','Balance','Softcap on the Breakthrough Energy bonus: x2 per Breakthrough up to 100 Breakthroughs, after that the exponent grows only like a square root (1000 Breakthroughs = 2^532 ~ e160 instead of 2^1000 ~ e301).'),
+('2026-12-12','Balance','Breakthrough Energy bonus: x2 per Breakthrough up to 30 Breakthroughs, after that it grows only as a power of the Breakthrough count (100 Breakthroughs ~ e20 instead of e30, 1000 ~ e41 instead of e301).'),
 ('2026-12-12','UI','Popup at the bottom whenever a Breakthrough milestone is reached (unlocks and permanent bonuses).'),
 ('2026-12-12','UI','Fixed: short tabs could be scrolled although nothing was off-screen (page minimum height ignored the UI scale).'),
 ('2026-12-12','UI','Challenges moved into the Breakthrough tab as a third sub-tab (Infinity Tree · Milestones · Challenges); the separate Challenges tab is gone. Break Infinity is bought there as before.'),
