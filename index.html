@@ -575,7 +575,7 @@ body.mini #t-lab>#miniOv{grid-column:2;grid-row:1/span 10;position:sticky;top:96
         <label title="Scales the whole interface. Detected automatically once on the very first start, afterwards only you change it here.">GUI scale <input type="range" id="oUi" min="0.7" max="1.6" step="0.05" style="vertical-align:middle;width:180px"> <b id="oUiV" style="display:inline-block;min-width:3.2em;font-family:ui-monospace,Menlo,Consolas,monospace"></b> <button class="btn" id="oUiReset">Auto</button></label>
         <label title="Turns off every background animation, light effects and the collision cinematic. The Lab gets a plain overview panel with your key numbers instead."><input type="checkbox" id="oMini"> Minimal mode (numbers only, no animations)</label>
         <label title="Animated background scene – changes with your prestige level"><input type="checkbox" id="oViz"> Lab visualisation</label>
-        <label title="Auto: the atom while runs are long, the calm crystal lattice once your runs get fast (under ~2 min)">Lab background <select id="oBg"><option value="auto">Auto</option><option value="atom">Atom</option><option value="crystal">Crystal</option></select></label>
+        <label title="Auto: the atom while runs are long, the calm crystal lattice once your runs get fast (under ~1 min)">Lab background <select id="oBg"><option value="auto">Auto</option><option value="atom">Atom</option><option value="crystal">Crystal</option></select></label>
         <label title="The atom in the background acts as a light source: panels cast a soft shadow away from it (needs the visualisation)."><input type="checkbox" id="oLight"> Light &amp; shadows</label>
         <label title="A small cinematic at the bottom right when the Particle Accelerator fires. Purely visual – the bonus applies instantly."><input type="checkbox" id="oCine"> Collision animation</label>
         <label><input type="checkbox" id="oToast"> Show notifications (toasts)</label>
@@ -3995,12 +3995,12 @@ function crysSprite(h, lv) {                                          // vorgere
   b.addColorStop(0, `hsla(${hq},60%,${Math.min(96, L + 42)}%,1)`); b.addColorStop(.35, `hsla(${hq},80%,${L + 12}%,1)`); b.addColorStop(.8, `hsla(${hq},80%,${L - 12}%,1)`); b.addColorStop(1, `hsla(${hq},80%,${L - 20}%,.85)`);
   c.fillStyle = b; c.beginPath(); c.arc(24, 24, 11, 0, 6.2832); c.fill(); CRY.spr.set(key, sp); return sp;
 }
-// Modus: 'atom' / 'crystal' fest, 'auto' = Kristall, solange der Durchschnitt der letzten 3 Laeufe unter 2 min liegt (Rueckschalten erst ueber 3 min -> kein Hin und Her).
+// Modus: 'atom' / 'crystal' fest, 'auto' = Kristall, solange der Durchschnitt der letzten 3 Laeufe unter 1 min liegt (Rueckschalten erst ueber 1,5 min -> kein Hin und Her).
 function crysOn(st) {
   if (st !== 0) return false;                                          // Stufe 1-4 (Planeten ... Unendlichkeit) behalten ihre eigenen Szenen
   const m = S.set.bg || 'auto'; if (m === 'atom') return false; if (m === 'crystal') return true;
   const r = lastRuns(3);
-  if (r) { const avg = (r[0] + r[1] + r[2]) / 3; if (avg < 120) CRY.auto = true; else if (avg > 180) CRY.auto = false; }
+  if (r) { const avg = (r[0] + r[1] + r[2]) / 3; if (avg < 60) CRY.auto = true; else if (avg > 90) CRY.auto = false; }
   return CRY.auto;
 }
 // Ereignis vorbereiten: feste Lage im Gitter (aus dem Ereignis-Slot n -> gleiche Ereignisse wie im Atom, gleiche Zeitplaene und Erfolge) und frei fliegende Teilchen (CRY.PT).
