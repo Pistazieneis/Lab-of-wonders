@@ -3987,9 +3987,12 @@ const ss01 = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))
 function crysSprite(h, lv) {                                          // vorgerendertes Leuchten je (Farbton, Helligkeit): ein drawImage ist viel billiger als ein neuer Farbverlauf
   const hq = Math.round(h / 12) * 12, key = hq + '_' + lv; let sp = CRY.spr.get(key); if (sp) return sp;
   sp = document.createElement('canvas'); sp.width = sp.height = 48; const c = sp.getContext('2d');
-  const g = c.createRadialGradient(24, 24, 0, 24, 24, 24), L = 40 + lv * 5;
-  g.addColorStop(0, `hsla(${hq},80%,${L + 18}%,1)`); g.addColorStop(.3, `hsla(${hq},80%,${L}%,.45)`); g.addColorStop(1, `hsla(${hq},80%,${L - 12}%,0)`);
-  c.fillStyle = g; c.fillRect(0, 0, 48, 48); CRY.spr.set(key, sp); return sp;
+  const L = 38 + lv * 5, g = c.createRadialGradient(24, 24, 0, 24, 24, 24);                  // 1) weiches Leuchten (Halo)
+  g.addColorStop(0, `hsla(${hq},80%,${L + 10}%,.5)`); g.addColorStop(.45, `hsla(${hq},80%,${L}%,.16)`); g.addColorStop(1, `hsla(${hq},80%,${L}%,0)`);
+  c.fillStyle = g; c.fillRect(0, 0, 48, 48);
+  const b = c.createRadialGradient(20, 19, 1, 24, 24, 11);                                    // 2) Kugel: Glanzpunkt oben links, dunklerer Rand unten rechts = Raumgefuehl
+  b.addColorStop(0, `hsla(${hq},60%,${Math.min(96, L + 42)}%,1)`); b.addColorStop(.35, `hsla(${hq},80%,${L + 12}%,1)`); b.addColorStop(.8, `hsla(${hq},80%,${L - 12}%,1)`); b.addColorStop(1, `hsla(${hq},80%,${L - 20}%,.85)`);
+  c.fillStyle = b; c.beginPath(); c.arc(24, 24, 11, 0, 6.2832); c.fill(); CRY.spr.set(key, sp); return sp;
 }
 // Modus: 'atom' / 'crystal' fest, 'auto' = Kristall, solange der Durchschnitt der letzten 3 Laeufe unter 2 min liegt (Rueckschalten erst ueber 3 min -> kein Hin und Her).
 function crysOn(st) {
@@ -4108,7 +4111,8 @@ function crysFrame(now, dt, W, H, cx, cy, pw, ev) {
   const TILT = 0.42, ang = tNow * 0.025, ca = Math.cos(ang), sa = Math.sin(ang), ct = Math.cos(TILT), stl = Math.sin(TILT);
   const jit = 0.035 + 0.03 * CRY.heat, base = 0.24 + 0.26 * pw + 0.25 * CRY.heat + 0.08 * Math.min(1, (VIZ.pwr || 0)) + 0.06 * Math.min(1, VIZ.kick || 0);
   const ox = cx + (CRY.shk > 0.02 ? (Math.random() - 0.5) * CRY.shk * 5 : 0), oy = H * 0.46 + (CRY.shk > 0.02 ? (Math.random() - 0.5) * CRY.shk * 5 : 0);
-  const Q = [], M = CRM;
+  const Q = [], M = CRM, N = 2 * R + 1, GP = [];                       // GP[k][i*N+j]: projizierte Gitterpunkte fuer die Bindungen
+  for (let k = 0; k < DEPTH; k++) GP.push(new Array(N * N));
   const proj = (x, y, z) => { const x1 = x * ca - z * sa, z1 = x * sa + z * ca, y2 = (y - 1.5) * ct - z1 * stl, z2 = (y - 1.5) * stl + z1 * ct, f = 16 / (16 + z2 * 0.6); return { sx: ox + x1 * scale * f, sy: oy + y2 * scale * f, z: z2, f }; };
   for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) {
     const rad = Math.hypot(i, j); if (rad > R) continue;
@@ -4118,6 +4122,7 @@ function crysFrame(now, dt, W, H, cx, cy, pw, ev) {
       const hz = hash21(i * 7 + k * 131, j * 13 + 5);
       M.lit = 0; M.mix = 0; M.dx = 0; M.dy = 0; M.dz = 0; M.al = 1; M.hue = 0; M.hw = 0; M.sz = 1;
       if (E.ty > 0 && k < 3 && Math.abs(i) < 14 && Math.abs(j) < 14) crysAt(E, i, j, k, tNow);
+      const amb = Math.sin(0.45 * i + 0.3 * j - tNow * 0.9); M.dy += 0.07 * amb; M.lit += 0.05 * (amb + 1);                   // dauernde sanfte Gitterschwingung (Phonon), laeuft ueber das ganze Bild
       const wob = jit * Math.sin(tNow * 1.2 + hz * 6.28), wob2 = jit * Math.cos(tNow * 1.1 + hz * 11), wob3 = jit * Math.sin(tNow + hz * 4.4);
       const p = proj(i + wob + M.dx, k + wob2 + M.dy, j + wob3 + M.dz);
       if (p.sx < -30 || p.sx > W + 30 || p.sy < -30 || p.sy > H + 30) continue;
@@ -4126,10 +4131,29 @@ function crysFrame(now, dt, W, H, cx, cy, pw, ev) {
       const sp = (i + j + k) & 1;                                       // Sorte: Schachbrett im 3D-Gitter
       let hue = CRY_HUE[sp] + (CRY_HUE[1 - sp] - CRY_HUE[sp]) * M.mix, sz = (CRY_SZ[sp] + (CRY_SZ[1 - sp] - CRY_SZ[sp]) * M.mix) * M.sz;
       if (M.hw) hue += (M.hue - hue) * M.hw;
-      Q.push({ sx: p.sx, sy: p.sy, z: p.z, a: a0 * M.al, f: p.f, lit, hue, sz });
+      Q.push({ sx: p.sx, sy: p.sy, z: p.z, a: a0 * M.al, f: p.f, lit, hue, sz: sz * (1 + 0.22 * k) });   // tiefere Ebenen etwas groesser + blasser = Tiefenunschaerfe
+      GP[k][(i + R) * N + j + R] = { sx: p.sx, sy: p.sy, a: a0 * M.al, lit };
+      if (k === 0 && a0 > 0.3 && M.al > 0.3) {                          // Elektron: ein kleiner heller Punkt umkreist jedes vordere Atom (ellipsenfoermige Bahn, vorne/hinten sortiert)
+        const ea = tNow * (1.5 + hz * 1.3) + hz * 40, rr = 0.34 * scale * p.f * sz;
+        Q.push({ sx: p.sx + Math.cos(ea) * rr, sy: p.sy + Math.sin(ea) * rr * 0.45, z: p.z + Math.sin(ea) * 0.25, a: a0 * 0.85, f: p.f, lit: 1, hue: 200, sz: 0.2, pt: 1 });
+      }
     }
   }
   for (const q of CRY.PT) { const p = proj(q.x, q.y, q.z); Q.push({ sx: p.sx, sy: p.sy, z: p.z - 0.5, a: q.al, f: p.f, lit: q.lit, hue: q.hue, sz: q.size, pt: 1 }); }   // frei fliegende Teilchen immer ganz hell, leicht vor dem Gitter
+  // Bindungen: Linien zwischen Nachbarn (i+1 / j+1), je Ebene in wenige Alpha-Stufen gebuendelt (ein Pfad pro Stufe statt einer Linie je Strich = billig); helle (lit) Bindungen warm
+  for (let k = 0; k < DEPTH; k++) {
+    const pa = [[], [], [], [], [], [], [], []], G = GP[k];
+    for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) {
+      const u = G[a * N + b]; if (!u) continue;
+      for (const v of [a + 1 < N ? G[(a + 1) * N + b] : null, b + 1 < N ? G[a * N + b + 1] : null]) {
+        if (!v) continue;
+        const al = Math.min(u.a, v.a), hot = (u.lit + v.lit) * 0.5 > 0.55 ? 4 : 0, lv = Math.min(3, Math.floor(al * 4));
+        (pa[hot + lv] || (pa[hot + lv] = [])).push(u.sx, u.sy, v.sx, v.sy);
+      }
+    }
+    c.lineWidth = 1.2 - k * 0.25;
+    for (let n = 0; n < 8; n++) { const L = pa[n]; if (!L || !L.length) continue; c.globalAlpha = 0.1 + 0.07 * (n & 3); c.strokeStyle = n >= 4 ? 'rgb(255,215,150)' : 'rgb(140,190,225)'; c.beginPath(); for (let q = 0; q < L.length; q += 4) { c.moveTo(L[q], L[q + 1]); c.lineTo(L[q + 2], L[q + 3]); } c.stroke(); }
+  }
   Q.sort((a, b) => b.z - a.z);                                          // hinten zuerst zeichnen
   for (const q of Q) {
     const l = Math.min(1.5, q.lit), lv = Math.max(0, Math.min(5, Math.round(l * 4))), size = (5 + 6 * Math.min(1.2, l)) * q.f * mult * q.sz;

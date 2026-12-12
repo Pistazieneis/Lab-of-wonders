@@ -86,6 +86,7 @@ for n,c,_ in etappen:
     tr+=f'<tr><td>{escape(n)}</td><td class="num">{c//60} h {c%60:02d} min</td><td><div class="bar" style="width:{max(2,int(c/mx*100))}%"></div></td></tr>'
 
 changes=[
+('2026-12-12','Visuals','Crystal lattice upgrade: shaded spheres with highlights, bonds between neighbours (they glow warm when excited), an electron orbiting every front atom, a constant gentle lattice wave and softer, larger back layer for depth. Auto switch to the lattice now only when the average of your last 3 runs is under 2 min.'),
 ('2026-12-12','UI','Milestones panel: tooltips for Milestone base, Formula start and φ̇ base rate; clearer wording and values in the Formula start row.'),
 ('2026-12-12','UI','New option Options > Display > Minimal mode: no background scene, no light effects, no collision animation, no UI animations. The Lab gets an Overview panel with the key numbers (Energy, rate, run time, progress, Breakthroughs, Inspiration, φ, Time Warp, Finetunings, last run, play time) next to the generators; Finetuning/Accelerator cards move into it. Wider centred layout.'),
 ('2026-12-12','UI','Follow-up: φ in the top bar uses the same colour as Energy and Inspiration; Challenges header shows progress towards Break Infinity; phone layout: compact bottom cards, no sideways scrolling in Automation.'),
