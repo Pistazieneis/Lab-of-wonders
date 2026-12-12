@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prototype – Atom vs. Crystal</title>
+<style>
+  :root{--bg:#070b14;--panel:#0e151f;--line:#223042;--txt:#d7e2ee;--muted:#8aa0b5;--acc:#5cc9ad}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.4 system-ui,sans-serif;padding:14px}
+  h1{font-size:18px;margin:0 0 10px;font-weight:600}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .box{flex:1 1 420px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;min-width:300px}
+  .box h2{font-size:14px;margin:0 0 6px;font-weight:600}
+  canvas{width:100%;aspect-ratio:4/3;display:block;border-radius:8px;background:#04070d}
+  .meter{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px}
+  .meter b{color:var(--txt);font-variant-numeric:tabular-nums}
+  .ctl{margin-top:12px;display:flex;gap:16px;flex-wrap:wrap;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .ctl label{display:flex;gap:8px;align-items:center;color:var(--muted)}
+  button{background:#16212e;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button.on{border-color:var(--acc);color:var(--acc)}
+  input[type=range]{width:150px}
+  .note{color:var(--muted);font-size:12px;margin-top:8px}
+</style>
+</head>
+<body>
+<h1>Background prototype: Atom (now) vs. Crystal</h1>
+<div class="row">
+  <div class="box"><h2>⚛️ Atom (current style)</h2><canvas id="cA"></canvas>
+    <div class="meter"><span>Largest brightness jump per second</span><b id="mA">–</b></div></div>
+  <div class="box"><h2>💠 Crystal (proposal) – endless lattice, open to the top (view like prototype 1)</h2><canvas id="cC"></canvas>
+    <div class="meter"><span>Largest brightness jump per second</span><b id="mC">–</b></div></div>
+</div>
+<div class="ctl">
+  <button id="bt">Breakthrough now</button>
+  <label><input type="checkbox" id="auto" checked> Auto Breakthrough every <b id="ivl">3.0</b> s</label>
+  <input type="range" id="iv" min="0.5" max="30" step="0.5" value="3">
+  <label><input type="checkbox" id="brk"> Infinity broken (restless)</label>
+  <label>Progress <input type="range" id="prog" min="0" max="100" value="55"></label>
+  <label>Tilt <input type="range" id="cam" min="15" max="90" value="42"></label>
+  <button id="ev">Special event</button>
+</div>
+<p class="note">Both sides get the same Breakthrough rhythm. The atom flashes the whole picture; the crystal heats up slowly and sends at most one calm wave per 1.2 s through an endless lattice. The meter is measured from the real pixels (average brightness of the picture, largest change between two samples (20 per second) in the last second) – lower is calmer.</p>
+
+<script>
+// ===== Gemeinsame Hilfen =====
+// Zeit in Sekunden (laeuft immer weiter) und ein kleiner Zufallsgenerator mit festem Startwert (damit beide Seiten reproduzierbar aussehen)
+let rs = 12345; const rnd = () => (rs = (rs * 1664525 + 1013904223) >>> 0) / 4294967296;
+const S = { prog: .55, broken: false, flashA: 0, waves: [], events: [], nextBT: 3 };   // Zustand, den beide Seiten teilen
+
+// Eine Zeichenflaeche auf die echte Pixelgroesse bringen (scharf auf Retina), liefert Kontext + Breite/Hoehe in CSS-Pixeln
+function setup(cv) {
+  const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+  cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+  const c = cv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0); return { c, W: r.width, H: r.height };
+}
+const cA = document.getElementById('cA'), cC = document.getElementById('cC');
+let A = setup(cA), C = setup(cC);
+addEventListener('resize', () => { A = setup(cA); C = setup(cC); });
+
+// Leuchtende Kugel: radialer Verlauf von hell (Mitte) nach transparent (Rand)
+function glow(c, x, y, r, col, a) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, `hsla(${col[0]},${col[1]}%,${col[2]}%,${a})`);
+  g.addColorStop(.35, `hsla(${col[0]},${col[1]}%,${col[2] * .8}%,${a * .35})`);
+  g.addColorStop(1, `hsla(${col[0]},${col[1]}%,${col[2] * .6}%,0)`);
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fill();
+}
+
+// ===== Links: das Atom (vereinfachte Nachbildung des bisherigen Stils) =====
+function drawAtom(t, dt) {
+  const { c, W, H } = A, cx = W / 2, cy = H / 2, R = Math.min(W, H) * .36;
+  c.clearRect(0, 0, W, H);
+  const hue = S.broken ? 280 : 190;
+  // Hintergrundschimmer, haengt am Fortschritt
+  const bg = c.createRadialGradient(cx, cy, 0, cx, cy, R * 2.2);
+  bg.addColorStop(0, `hsla(${hue},60%,30%,${.18 + .2 * S.prog})`); bg.addColorStop(1, 'transparent');
+  c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  // drei geneigte Elektronenbahnen mit je einem Elektron
+  for (let i = 0; i < 3; i++) {
+    const tilt = i * 1.05 + t * .05, sp = (.9 + i * .35) * (S.broken ? 1.8 : 1);
+    c.save(); c.translate(cx, cy); c.rotate(tilt);
+    c.strokeStyle = `hsla(${hue},50%,60%,.28)`; c.lineWidth = 1; c.beginPath(); c.ellipse(0, 0, R, R * .38, 0, 0, 6.2832); c.stroke();
+    const a = t * sp + i * 2, ex = Math.cos(a) * R, ey = Math.sin(a) * R * .38;
+    glow(c, ex, ey, 14, [hue + 20, 90, 75], .95); c.restore();
+  }
+  glow(c, cx, cy, R * .42 * (1 + .25 * S.flashA), [hue + 40, 90, 70], .9);   // Kern (pulsiert beim Breakthrough)
+  // Breakthrough = Vollbild-Blitz (so wirkt der bisherige Effekt bei schnellen Laeufen)
+  if (S.flashA > .001) { c.fillStyle = `rgba(255,255,255,${S.flashA * .55})`; c.fillRect(0, 0, W, H); }
+  S.flashA *= Math.pow(.02, dt);   // klingt in ca. 1 s ab
+}
+
+// ===== Rechts: das Kristallgitter – "unendlich" in alle Richtungen ausser nach oben =====
+// Idee zum Sparen: Wir zeichnen KEINE echte Unendlichkeit, sondern einen Blick ueber die Oberflaeche eines Kristalls bis zum Horizont.
+//  - Das Gitter wird in Reihen (z = Abstand zur Kamera) gezeichnet; die Spaltenzahl pro Reihe ergibt sich aus der Bildbreite, es gibt also nie einen sichtbaren Rand.
+//  - Eine langsame Verschiebung (Drift) um nur EINEN Gitterabstand wiederholt sich nahtlos -> das Gitter wirkt endlos, ohne dass etwas gespeichert wird.
+//  - Nebel: je weiter weg, desto blasser und kleiner; ferne Reihen werden mit weniger Ebenen und als einfache Punkte gezeichnet (LOD).
+//  - Nach oben gibt es nichts (offener Raum ueber der Oberflaeche); nach unten laufen vier Ebenen, die schnell ausblenden.
+const sprites = new Map();                                    // vorgerendertes Leuchten je (Farbton, Helligkeitsstufe): ein drawImage ist viel billiger als ein neuer Farbverlauf
+function sprite(h, lv) {
+  const hq = Math.round(h / 12) * 12, key = hq + '_' + lv; let s = sprites.get(key); if (s) return s;
+  s = document.createElement('canvas'); s.width = s.height = 48; const c = s.getContext('2d');
+  const g = c.createRadialGradient(24, 24, 0, 24, 24, 24), L = 40 + lv * 5;
+  g.addColorStop(0, `hsla(${hq},80%,${L + 18}%,1)`); g.addColorStop(.3, `hsla(${hq},80%,${L}%,.45)`); g.addColorStop(1, `hsla(${hq},80%,${L - 12}%,0)`);
+  c.fillStyle = g; c.fillRect(0, 0, 48, 48); sprites.set(key, s); return s;
+}
+const hash = (a, b, c2) => { let h = (a * 374761393 + b * 668265263 + c2 * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };   // stabiler Zufallswert je Gitterplatz
+const flips = new Map();                                       // Spezialereignisse: Gitterplatz -> Staerke (klingt ab)
+let heat = 0, TILT = 0.42;                                     // heat: traege "Waerme" – schnelle Breakthroughs heizen das Gitter langsam auf; TILT: Neigung der Ansicht
+// Endloses Gitter nach "Prototyp 1": derselbe Blick (leichte Perspektive, langsame Drehung um die Senkrechte), aber das Gitter hoert nicht an einer Blockkante auf.
+//  - Wir zeichnen ein grosses Gebiet (R Zellen in jede Richtung) und blenden es zum Rand hin im Nebel aus – der Rand liegt hinter dem Bildrand, man sieht also kein Ende.
+//  - Nach unten laufen DEPTH Ebenen, die stark abklingen (je tiefer, desto dunkler): auch bei steilem Blick ist kein Boden zu sehen.
+//  - Nach oben gibt es nichts: die oberste Ebene ist die Oberflaeche.
+const R = 9, DEPTH = 5;
+function drawCrystal(t, dt) {
+  const { c, W, H } = C; c.clearRect(0, 0, W, H);
+  const hue0 = S.broken ? 285 : 175, scale = Math.min(W, H) / 8.2;
+  const ang = t * (S.broken ? .07 : .025), ca = Math.cos(ang), sa = Math.sin(ang), ct = Math.cos(TILT), st = Math.sin(TILT);
+  heat *= Math.pow(.5, dt / 5);                                   // Halbwertszeit der Waerme: 5 s
+  const jit = S.broken ? .12 : .035, base = .26 + .3 * S.prog + .25 * heat;
+  S.waves = S.waves.filter(w => (w.age += dt) < 3);
+  for (const [k, v] of flips) { if (v < .03) flips.delete(k); else flips.set(k, v * Math.pow(.25, dt)); }
+  const P = [];
+  for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) {
+    const rad = Math.hypot(i, j); if (rad > R) continue;
+    const edge = Math.min(1, (R - rad) / 3.5);                    // Nebel am fernen Rand des Gebiets
+    for (let k = 0; k < DEPTH; k++) {
+      const hz = hash(i, j, k);
+      const wob = jit * Math.sin(t * (S.broken ? 2.4 : 1.2) + hz * 6.28), wob2 = jit * Math.cos(t * 1.1 + hz * 11), wob3 = jit * Math.sin(t + hz * 4.4);
+      const x = i + wob, y = k + wob2, z = j + wob3;                // y waechst nach unten
+      const x1 = x * ca - z * sa, z1 = x * sa + z * ca;             // Drehung um Y
+      const y2 = (y - 1.5) * ct - z1 * st, z2 = (y - 1.5) * st + z1 * ct;   // Neigung um X (Blick von schraeg oben)
+      const f = 16 / (16 + z2 * .6);                               // Perspektive wie im ersten Prototyp, aber schwaecher: das Gebiet ist ja gut doppelt so gross
+      const sx = W / 2 + x1 * scale * f, sy = H * .46 + y2 * scale * f;
+      if (sx < -30 || sx > W + 30 || sy < -30 || sy > H + 30) continue;
+      let lit = base * (1 - k * .06) + (S.broken ? .12 * Math.sin(hz * 6.28 + t * .5) : 0);
+      for (const w of S.waves) { const d = Math.hypot(i - w.x, j - w.z, k * .8), q = (d - w.age * 3.4) / 1.4; lit += w.amp * Math.exp(-q * q) * (1 - w.age / 3); }
+      const fk = flips.get(i + ',' + j + ',' + k); if (fk) lit += fk;
+      const a = edge * Math.pow(.38, k);                            // Ebenen klingen nach unten schnell ab
+      if (a < .03) continue;
+      P.push({ sx, sy, z: z2, a, f, lit, hz, fk: fk || 0 });
+    }
+  }
+  P.sort((p, q) => q.z - p.z);                                      // hinten zuerst zeichnen
+  for (const p of P) {
+    const l = Math.min(1.2, p.lit), lv = Math.max(0, Math.min(5, Math.round(l * 4)));
+    const hh = hue0 + (p.fk > .05 ? 60 : 0) + (S.broken ? Math.sin(p.hz * 6.28 + t * .3) * 28 : 0), size = (5 + 6 * l) * p.f * (W / 520 + .5);
+    c.globalAlpha = Math.min(1, p.a * (.4 + .6 * Math.min(1, l)));
+    c.drawImage(sprite(hh, lv), p.sx - size, p.sy - size, size * 2, size * 2);
+  }
+  c.globalAlpha = 1;
+}
+
+// ===== Bedienung =====
+let lastWave = -9;
+const bt = () => {
+  S.flashA = 1;                                    // Atom: Vollbild-Blitz
+  // Kristall: schnelle Breakthroughs heizen das Gitter nur langsam auf (heat) und loesen hoechstens alle 1,2 s eine Welle aus – so wird es nie zur Disco
+  heat = Math.min(1, heat + .14);
+  const now = performance.now() / 1000;
+  if (now - lastWave > 1.2) { lastWave = now; S.waves.push({ x: Math.round((rnd() - .5) * 6), z: Math.round((rnd() - .5) * 6), age: 0, amp: .5 * (1 - .55 * heat) }); }
+};
+const ev = () => { flips.set(Math.round((rnd() - .5) * 8) + ',' + Math.round((rnd() - .5) * 8) + ',0', 1); };   // Spezialereignis = ein einzelnes Atom auf der Oberflaeche kippt kurz
+document.getElementById('bt').onclick = bt; document.getElementById('ev').onclick = ev;
+const $ = id => document.getElementById(id);
+$('iv').oninput = e => { $('ivl').textContent = (+e.target.value).toFixed(1); };
+$('brk').onchange = e => { S.broken = e.target.checked; };
+$('prog').oninput = e => { S.prog = e.target.value / 100; };
+$('cam').oninput = e => { TILT = e.target.value / 100; };
+
+// ===== Messung: wie stark springt die Gesamthelligkeit des Bildes von Bild zu Bild? =====
+// Das Bild wird auf 16x12 Pixel verkleinert, daraus die mittlere Helligkeit gebildet; wir merken uns den groessten Sprung der letzten Sekunde.
+function meter(cv, outId) {
+  const sm = document.createElement('canvas'); sm.width = 16; sm.height = 12; const sc = sm.getContext('2d', { willReadFrequently: true });
+  let last = null, hist = [];
+  return t => {
+    sc.drawImage(cv, 0, 0, 16, 12); const d = sc.getImageData(0, 0, 16, 12).data; let s = 0;
+    for (let i = 0; i < d.length; i += 4) s += (d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) / 255;
+    s /= 192;
+    if (last != null) hist.push([t, Math.abs(s - last)]); last = s;
+    hist = hist.filter(h => t - h[0] < 1); const m = hist.reduce((a, h) => Math.max(a, h[1]), 0);
+    $(outId).textContent = (m * 100).toFixed(1) + ' %';
+  };
+}
+const mA = meter(cA, 'mA'), mC = meter(cC, 'mC');
+
+// ===== Hauptschleife =====
+let t0 = performance.now(), tp = t0, nextBT = 3, mt = 0;
+function frame(now) {
+  const t = (now - t0) / 1000, dt = Math.min(.1, (now - tp) / 1000); tp = now;
+  if ($('auto').checked && t >= nextBT) { bt(); nextBT = t + +$('iv').value; }
+  if (rnd() < dt * .25) ev();                      // ab und zu ein kleines Spezialereignis (ruhig, einzelnes Atom)
+  drawAtom(t, dt); drawCrystal(t, dt);
+  if (now - mt > 50) { mA(t); mC(t); mt = now; }   // Messung mit ~20 Hz reicht
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__proto = { bt, ev, S };
+</script>
+</body>
+</html>
