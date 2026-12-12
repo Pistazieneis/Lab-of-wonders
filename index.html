@@ -229,6 +229,7 @@ section{animation:fadein .3s}
 :root{ --panel:rgba(14,21,30,.58); --panel2:rgba(24,34,46,.55); --line:rgba(120,150,180,.20); }
 html[data-theme=light]{ --panel:rgba(255,255,255,.72); --panel2:rgba(236,242,247,.7); --line:rgba(80,110,140,.25); }
 html,body{background:#070b14}
+#viz3d,#crys{transition:opacity 3s ease}   /* Atom <-> Kristall: weiches Ueberblenden */
 #viz,#viz3d,#crys{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;display:block;background:transparent;pointer-events:none;zoom:calc(1 / var(--z, 1))}   /* GUI-Skalierung: Hintergrund bleibt unskaliert (1 Pixel = 1 Bildschirmpixel) */
 #vizCap{font-size:15px !important;opacity:.8 !important;position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:1;color:#9fb4d6;opacity:.55;text-shadow:0 0 4px #000;pointer-events:none;font-size:12px}
 .wrap{position:relative;z-index:2;max-width:660px;margin:0 0 0 max(14px,3vw);padding:0 0 80px}
@@ -574,7 +575,7 @@ body.mini #t-lab>#miniOv{grid-column:2;grid-row:1/span 10;position:sticky;top:96
         <label title="Scales the whole interface. Detected automatically once on the very first start, afterwards only you change it here.">GUI scale <input type="range" id="oUi" min="0.7" max="1.6" step="0.05" style="vertical-align:middle;width:180px"> <b id="oUiV" style="display:inline-block;min-width:3.2em;font-family:ui-monospace,Menlo,Consolas,monospace"></b> <button class="btn" id="oUiReset">Auto</button></label>
         <label title="Turns off every background animation, light effects and the collision cinematic. The Lab gets a plain overview panel with your key numbers instead."><input type="checkbox" id="oMini"> Minimal mode (numbers only, no animations)</label>
         <label title="Animated background scene – changes with your prestige level"><input type="checkbox" id="oViz"> Lab visualisation</label>
-        <label title="Auto: the atom while runs are long, the calm crystal lattice once your runs get fast (under ~15 min)">Lab background <select id="oBg"><option value="auto">Auto</option><option value="atom">Atom</option><option value="crystal">Crystal</option></select></label>
+        <label title="Auto: the atom while runs are long, the calm crystal lattice once your runs get fast (under ~2 min)">Lab background <select id="oBg"><option value="auto">Auto</option><option value="atom">Atom</option><option value="crystal">Crystal</option></select></label>
         <label title="The atom in the background acts as a light source: panels cast a soft shadow away from it (needs the visualisation)."><input type="checkbox" id="oLight"> Light &amp; shadows</label>
         <label title="A small cinematic at the bottom right when the Particle Accelerator fires. Purely visual – the bonus applies instantly."><input type="checkbox" id="oCine"> Collision animation</label>
         <label><input type="checkbox" id="oToast"> Show notifications (toasts)</label>
@@ -3990,12 +3991,12 @@ function crysSprite(h, lv) {                                          // vorgere
   g.addColorStop(0, `hsla(${hq},80%,${L + 18}%,1)`); g.addColorStop(.3, `hsla(${hq},80%,${L}%,.45)`); g.addColorStop(1, `hsla(${hq},80%,${L - 12}%,0)`);
   c.fillStyle = g; c.fillRect(0, 0, 48, 48); CRY.spr.set(key, sp); return sp;
 }
-// Modus: 'atom' / 'crystal' fest, 'auto' = Kristall, solange der Durchschnitt der letzten 3 Laeufe unter 15 min liegt (Rueckschalten erst ueber 25 min -> kein Hin und Her).
+// Modus: 'atom' / 'crystal' fest, 'auto' = Kristall, solange der Durchschnitt der letzten 3 Laeufe unter 2 min liegt (Rueckschalten erst ueber 3 min -> kein Hin und Her).
 function crysOn(st) {
   if (st !== 0) return false;                                          // Stufe 1-4 (Planeten ... Unendlichkeit) behalten ihre eigenen Szenen
   const m = S.set.bg || 'auto'; if (m === 'atom') return false; if (m === 'crystal') return true;
   const r = lastRuns(3);
-  if (r) { const avg = (r[0] + r[1] + r[2]) / 3; if (avg < 900) CRY.auto = true; else if (avg > 1500) CRY.auto = false; }
+  if (r) { const avg = (r[0] + r[1] + r[2]) / 3; if (avg < 120) CRY.auto = true; else if (avg > 180) CRY.auto = false; }
   return CRY.auto;
 }
 // Ereignis vorbereiten: feste Lage im Gitter (aus dem Ereignis-Slot n -> gleiche Ereignisse wie im Atom, gleiche Zeitplaene und Erfolge) und frei fliegende Teilchen (CRY.PT).
@@ -4082,7 +4083,7 @@ function crysAt(E, i, j, k, t) {
 }
 // Ein Bild des Kristalls. Gezeichnet wird in CSS-Pixeln auf einer evtl. kleineren Zeichenflaeche (sc), die per CSS auf Bildschirmgroesse gedehnt wird.
 function crysFrame(now, dt, W, H, cx, cy, pw, ev) {
-  if (!CRY.cv) { const c = document.createElement('canvas'); c.id = 'crys'; document.getElementById('viz3d').before(c); CRY.cv = c; CRY.ctx = c.getContext('2d'); }
+  if (!CRY.cv) { const c = document.createElement('canvas'); c.id = 'crys'; c.style.opacity = '0'; document.getElementById('viz3d').before(c); CRY.cv = c; CRY.ctx = c.getContext('2d'); }
   const cv = CRY.cv, c = CRY.ctx, wide = document.body.classList.contains('wide'); cv.style.display = '';
   const tNow = window.__tFix != null ? window.__tFix : now / 1000 + (window.__tOff || 0);
   const dtc = Math.min(0.1, Math.max(0, (now - (CRY.last || now)) / 1000));
@@ -4178,13 +4179,14 @@ function vizFrame0(now) {
     const d = VIZ.excDir || [1, 0]; VIZ.pts.push({ ph: 1, out: 1, ox: -d[0], oy: -d[1], run: 0, hue: 200, x: cx, y: cy }); VIZ.excHi = 0; VIZ.excPk = 0; }
   if (VIZ.excHi) VIZ.excPk = Math.max(VIZ.excPk || 0, VIZ.excT);
   if (crysOn(st)) {                                                                // Kristall-Hintergrund: GL-Atom und Atom-Effekte (Photonen, Ringe) pausieren
-    const an = document.getElementById('atomName'); if (an) an.style.display = 'none'; document.getElementById('viz3d').style.display = 'none';
+    const an = document.getElementById('atomName'); if (an) an.style.display = 'none'; document.getElementById('viz3d').style.opacity = '0'; if (CRY.cv) { CRY.cv.style.opacity = '1'; clearTimeout(CRY.hT); }   // Atom blendet aus, Kristall ein
     ctx.clearRect(0, 0, W, H); VIZ.pts.length = 0; VIZ.fx.length = 0; VIZ.flash = 0; VIZ.shake = 0; VIZ.excHi = 0;
     vizWarp(ctx, W, H, cx, cy, dt, now);                                           // berechnet nebenbei VIZ.pwr (Leistung) und warpI
     const tN = window.__tFix != null ? window.__tFix : now / 1000 + (window.__tOff || 0);
     crysFrame(now, dt, W, H, cx, cy, pw, evPlan(tN)); return;
   }
-  if (CRY.cv && CRY.cv.style.display !== 'none') CRY.cv.style.display = 'none';
+  if (CRY.cv && CRY.cv.style.opacity !== '0') { CRY.cv.style.opacity = '0'; CRY.hT = setTimeout(() => { if (CRY.cv.style.opacity === '0') CRY.cv.style.display = 'none'; }, 3200); }   // Kristall blendet aus, danach ganz verstecken
+  document.getElementById('viz3d').style.opacity = '1';
   const useGL = glDraw(st, now, dt, W, H, cx, cy, Wv, pw);       // true: echtes Bild von der GPU, die 2D-Ebene zeigt nur Effekte
   const sh = VIZ.shake > 0.02 ? VIZ.shake * 3 : 0; VIZ.shake *= Math.pow(0.9, k);           // kleines Wackeln bei einem Prestige
   ctx.save(); if (sh) ctx.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
