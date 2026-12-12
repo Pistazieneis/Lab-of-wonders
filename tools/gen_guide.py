@@ -86,7 +86,8 @@ for n,c,_ in etappen:
     tr+=f'<tr><td>{escape(n)}</td><td class="num">{c//60} h {c%60:02d} min</td><td><div class="bar" style="width:{max(2,int(c/mx*100))}%"></div></td></tr>'
 
 changes=[
-('2026-12-12','Balance','Softcap on the Breakthrough Energy bonus: x2 per Breakthrough up to 200 Breakthroughs, after that the exponent grows only like a square root (1000 Breakthroughs = 2^600 ~ e180 instead of 2^1000 ~ e301).'),
+('2026-12-12','Options','New option "Calm numbers": top bar and overview numbers update once per second instead of every frame (anti-flicker when you hit Infinity every few seconds).'),
+('2026-12-12','Balance','Softcap on the Breakthrough Energy bonus: x2 per Breakthrough up to 100 Breakthroughs, after that the exponent grows only like a square root (1000 Breakthroughs = 2^532 ~ e160 instead of 2^1000 ~ e301).'),
 ('2026-12-12','UI','Popup at the bottom whenever a Breakthrough milestone is reached (unlocks and permanent bonuses).'),
 ('2026-12-12','UI','Fixed: short tabs could be scrolled although nothing was off-screen (page minimum height ignored the UI scale).'),
 ('2026-12-12','UI','Challenges moved into the Breakthrough tab as a third sub-tab (Infinity Tree · Milestones · Challenges); the separate Challenges tab is gone. Break Infinity is bought there as before.'),

@@ -575,6 +575,7 @@ body.mini #t-lab>#miniOv{grid-column:2;grid-row:1/span 10;position:sticky;top:96
         <label>Theme <select id="oTheme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
         <label title="Scales the whole interface. Detected automatically once on the very first start, afterwards only you change it here.">GUI scale <input type="range" id="oUi" min="0.7" max="1.6" step="0.05" style="vertical-align:middle;width:180px"> <b id="oUiV" style="display:inline-block;min-width:3.2em;font-family:ui-monospace,Menlo,Consolas,monospace"></b> <button class="btn" id="oUiReset">Auto</button></label>
         <label title="Turns off every background animation, light effects and the collision cinematic. The Lab gets a plain overview panel with your key numbers instead."><input type="checkbox" id="oMini"> Minimal mode (numbers only, no animations)</label>
+        <label title="Top bar and overview numbers update only once per second instead of every frame. Helps when you reach Infinity every few seconds and the numbers flicker."><input type="checkbox" id="oCalm"> Calm numbers</label>
         <label title="Animated background scene – changes with your prestige level"><input type="checkbox" id="oViz"> Lab visualisation</label>
         <label title="Auto: the atom while runs are long, the calm crystal lattice once your runs get fast (under ~1 min)">Lab background <select id="oBg"><option value="auto">Auto</option><option value="atom">Atom</option><option value="crystal">Crystal</option></select></label>
         <label title="The atom in the background acts as a light source: panels cast a soft shadow away from it (needs the visualisation)."><input type="checkbox" id="oLight"> Light &amp; shadows</label>
@@ -688,7 +689,14 @@ function ovUpdate() {
   if (!g.children.length) OV.forEach((o, i) => { const d = document.createElement('div'); d.className = 'ov'; d.innerHTML = `<small>${o[0]}</small><b id="ov${i}"></b>`; g.appendChild(d); });
   OV.forEach((o, i) => { const b = document.getElementById('ov' + i), vis = !o[2] || o[2](); b.parentElement.style.display = vis ? '' : 'none'; if (vis) setTxt(b, o[1]()); });
 }
+let calmT = 0;   // Antiflacker: Zeitpunkt der letzten Zahlen-Aktualisierung
 function liveNums() {
+  let top = true;                                           // 'Calm numbers': Kopfzeile + Uebersicht nur 1x pro Sekunde (liveNums laeuft sonst jedes Bild); Generator-Zeilen unten bleiben live
+  if (S.set.calm) { const n = performance.now(); top = n - calmT >= 1000; if (top) calmT = n; }
+  if (top) liveTop();
+  liveRows();
+}
+function liveTop() {
   if (S.set.mini) ovUpdate();
   setTxt(document.getElementById('hW'), fmt(S.W));
   setTxt(document.getElementById('hPps'), fmt(ppsEff()));
@@ -697,6 +705,8 @@ function liveNums() {
     setTxt(document.getElementById('hPhi'), fmtPhi(S.form.phi)); setTxt(document.getElementById('hPhiR'), fmtPhi(formRate()));
     if (S.tab === 'form') $('#fSlot').innerHTML = slotHtml('⚙️ per 10 generators', ECO.ms + formBonus()) + slotHtml('⏱️ Time Warp step', 1 + D.tickStep);
   }
+}
+function liveRows() {
   // Generator-Zeilen: Menge (fett) und Zuwachs/s; Aufbau wie in renderLab
   if (S.tab === 'lab') GENS.forEach((g, i) => {
     const el = document.getElementById('gi' + i); if (!el || el.style.display === 'none' || !genVisible(i)) return;
@@ -1923,8 +1933,8 @@ function lmLg0() {
   return LM_MODE === 'exp' ? lmExp(n) * Math.log10(2) : Math.log10(2 * n);
 }
 // Softcap: bis LM_CAP Breakthroughs gilt volles x2 je Breakthrough; danach waechst der Exponent nur noch wie eine Wurzel (stetig, gleiche Steigung am Knick).
-// n = 1000 ergaebe sonst 2^1000 = e301 (Fliesskomma-Grenze). Mit CAP 200 / K 100 wird daraus 2^600 (~e180); n = 300 -> 2^283.
-const LM_CAP = 200, LM_K = 100;
+// n = 1000 ergaebe sonst 2^1000 = e301 (Fliesskomma-Grenze). Mit CAP 100 / K 100 wird daraus 2^~530 (~e160); n = 200 -> 2^~183. (Der Bot zeigt: die schnellen Laeufe ab BT ~45 kommen NICHT von diesem Faktor, sondern aus der Summe aller Boni.)
+const LM_CAP = 100, LM_K = 100;
 const lmExp = n => n <= LM_CAP ? n : LM_CAP + 2 * LM_K * (Math.sqrt(1 + (n - LM_CAP) / LM_K) - 1);
 const lmHi = l => Math.pow(1 + LMH[l].b * S.earned[l], LMH[l].a);
 const SRC = [() => S.runW, () => S.earned[0] + S.carry[0], () => S.earned[1] + S.carry[1], () => S.earned[2] + S.carry[2], () => S.earned[0]];
@@ -2982,7 +2992,7 @@ function buildMisc() {
   $('#oUi').onchange = e => { UIAUTO = false; try { localStorage.setItem(UIAUTOKEY, '0'); } catch (e2) { } setUiScale(+e.target.value, true); syncOptions(); };
   $('#oUiReset').onclick = () => { setUiAuto(true); syncOptions(); };
   $('#oSave').onchange = e => S.set.save = Math.max(5, Math.min(600, +e.target.value || 30));
-  [['oConf', 'confirm'], ['oToast', 'toasts'], ['oOff', 'offline'], ['oOffProg', 'offProg'], ['oViz', 'viz'], ['oMini', 'mini'], ['oLight', 'light'], ['oCine', 'cine'], ['oGuide', 'guide'], ['oApEarly', 'apEarly'], ['oKeys', 'hotkeys'], ['oPause', 'pause']].forEach(([id, k]) => $('#' + id).onchange = e => S.set[k] = e.target.checked);
+  [['oConf', 'confirm'], ['oToast', 'toasts'], ['oOff', 'offline'], ['oOffProg', 'offProg'], ['oViz', 'viz'], ['oMini', 'mini'], ['oCalm', 'calm'], ['oLight', 'light'], ['oCine', 'cine'], ['oGuide', 'guide'], ['oApEarly', 'apEarly'], ['oKeys', 'hotkeys'], ['oPause', 'pause']].forEach(([id, k]) => $('#' + id).onchange = e => S.set[k] = e.target.checked);
   $('#bSave').onclick = () => toast(save() ? '💾 Saved' : '⚠️ Saving in the browser is not possible – please use Export');
   $('#bExp').onclick = () => { $('#ioBox').value = btoa(unescape(encodeURIComponent(JSON.stringify(S)))); $('#ioBox').select(); };
   $('#bImp').onclick = () => {
@@ -3004,7 +3014,7 @@ function syncOptions() {
   $('#oUi').value = UIZ; $('#oUiV').textContent = Math.round(UIZ * 100) + ' %' + (UIAUTO ? ' (auto)' : '');
   document.documentElement.dataset.theme = S.set.theme;
   $('#oBg').value = S.set.bg || 'auto'; $('#oNot').value = S.set.not; $('#oTheme').value = S.set.theme; $('#oSave').value = S.set.save;
-  $('#oConf').checked = S.set.confirm; $('#oToast').checked = S.set.toasts; $('#oOff').checked = S.set.offline; $('#oOffProg').checked = S.set.offProg !== false; $('#oViz').checked = S.set.viz !== false; $('#oMini').checked = !!S.set.mini; $('#oLight').checked = S.set.light !== false; $('#oCine').checked = S.set.cine !== false; $('#oGuide').checked = S.set.guide !== false; $('#oApEarly').checked = !!S.set.apEarly;
+  $('#oConf').checked = S.set.confirm; $('#oToast').checked = S.set.toasts; $('#oOff').checked = S.set.offline; $('#oOffProg').checked = S.set.offProg !== false; $('#oViz').checked = S.set.viz !== false; $('#oMini').checked = !!S.set.mini; $('#oCalm').checked = !!S.set.calm; $('#oLight').checked = S.set.light !== false; $('#oCine').checked = S.set.cine !== false; $('#oGuide').checked = S.set.guide !== false; $('#oApEarly').checked = !!S.set.apEarly;
   $('#oSnd').checked = S.set.snd; $('#oAmb').checked = S.set.amb; $('#oVol').value = S.set.vol;
   $('#oKeys').checked = S.set.hotkeys; $('#oPause').checked = S.set.pause;
   LAY.forEach((L, l) => { $('#' + L.key + 'ao').checked = S.auto.pr[l].on; $('#' + L.key + 'am').value = S.auto.pr[l].mode; $('#' + L.key + 'av').value = S.auto.pr[l].val; });
@@ -3128,23 +3138,24 @@ function renderGuide() {
   $('#guideList').addEventListener('click', e => { if (e.detail === 0) runGuideBtn(e); });
 }
 const RATE = { p: 0, t: 0 };   // letzte Produktion pro Sekunde und Zeit der letzten "▲"-Marke
+let chipOld = '', chipT = 0;
 function render() {
   // Kopfzeile
   renderGuide();
   // Sprung der Produktion: wenn Energy/s plötzlich um ≥ 25 % steigt (Kauf, Finetuning, Accelerator ...), erscheint kurz "▲ ×N" und die Energy-Zahl blitzt auf.
   { const pe = ppsEff(), nowT = performance.now(); let tag = $('#hPpsUp');
     if (!tag) { tag = document.createElement('span'); tag.id = 'hPpsUp'; tag.addEventListener('animationend', () => tag.classList.remove('go'));   /* nach der Animation wieder ausblenden (kein Platz mehr belegen) */ $('#hPps').parentNode.appendChild(tag); }   /* ganz rechts hinter '/ sec ⓘ' */
-    if (RATE.p > 0 && pe > RATE.p * 1.25 && nowT - RATE.t > 350 && !silent) {
+    if (RATE.p > 0 && pe > RATE.p * 1.25 && nowT - RATE.t > 350 && !silent && !S.set.calm) {
       const f = pe / RATE.p; tag.textContent = '▲ ×' + (f >= 100 ? fmt(f) : f.toFixed(f < 10 ? 2 : 1));
       tag.classList.remove('go'); void tag.offsetWidth; tag.classList.add('go');
       const hw = $('#hW'); hw.classList.remove('flash'); void hw.offsetWidth; hw.classList.add('flash'); RATE.t = nowT; }
     RATE.p = pe; }
-  $('#hW').textContent = fmt(S.W); { const wf = wallFactor(); $('#hPps').textContent = fmt(ppsEff()); setTip($('#hPps'), wf < 0.995 ? `Without Wall: ${fmt(D.pps)}/s – the Energy Wall slows to ${(wf * 100).toFixed(1)} %` : ''); $('#hPps').style.opacity = wf < 0.995 ? '.75' : ''; }
+  if (!S.set.calm) $('#hW').textContent = fmt(S.W); { const wf = wallFactor(); if (!S.set.calm) $('#hPps').textContent = fmt(ppsEff()); setTip($('#hPps'), wf < 0.995 ? `Without Wall: ${fmt(D.pps)}/s – the Energy Wall slows to ${(wf * 100).toFixed(1)} %` : ''); $('#hPps').style.opacity = wf < 0.995 ? '.75' : ''; }
   const chips = [];
   LAY.forEach((L, l) => { if (l > 0 && (S.life[l] > 0 || S.cnt[l] > 0)) chips.push(`<span class="chip"><b>${fmt(S.pts[l], 0)}</b> ${L.cur}</span>`); });
-  $('#hChips').innerHTML = chips.join('');
+  { const h = chips.join(''); if (!S.set.calm || h !== chipOld && performance.now() - chipT > 1000) { chipOld = h; chipT = performance.now(); $('#hChips').innerHTML = h; } }
   $('#hPhiBox').style.display = formOn() ? '' : 'none';
-  if (formOn()) { $('#hPhi').textContent = fmtPhi(S.form.phi); $('#hPhiR').textContent = fmtPhi(formRate()); }
+  if (formOn() && !S.set.calm) { $('#hPhi').textContent = fmtPhi(S.form.phi); $('#hPhiR').textContent = fmtPhi(formRate()); }
   $('#hInsBox').style.display = unlocked(0) ? '' : 'none';
   $('#hFrBox').style.display = brk4() ? '' : 'none';
   if (brk4()) { $('#hFr').textContent = fmt(fracFree(), 0); $('#hFrI').textContent = `of ${fmt(S.frac.tot, 0)} shards`; }
